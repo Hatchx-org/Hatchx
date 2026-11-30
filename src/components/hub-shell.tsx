@@ -31,7 +31,7 @@ export default async function HubShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="theme-dark flex h-full flex-col overflow-hidden bg-content-bg">
+    <div className="theme-dark flex h-dvh flex-col overflow-hidden bg-content-bg lg:h-full">
       {user ? <RealtimeNotifications userId={user.id} /> : null}
       <SchoolNotice
         enabled={siteText.school_notice_enabled === "true"}
@@ -51,7 +51,7 @@ export default async function HubShell({ children }: { children: ReactNode }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar user={user} unreadNotifications={unreadNotifications} />
-          <main id="main-content" className="hub-unified-backdrop min-h-0 flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+          <main id="main-content" className="hub-unified-backdrop min-h-0 flex-1 overflow-y-auto pb-3 lg:pb-0">
             {children}
             <SiteFooter />
           </main>

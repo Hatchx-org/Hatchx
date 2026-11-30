@@ -46,7 +46,7 @@ export default function MobileBottomNav({ user }: { user: SessionUser | null }) 
   };
 
   return <>
-    <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[90] border-t border-line bg-card/95 px-2 pb-[calc(.375rem+env(safe-area-inset-bottom))] pt-1.5 shadow-lg backdrop-blur-xl lg:hidden">
+    <nav aria-label="Mobile primary navigation" className="relative z-[90] shrink-0 border-t border-line bg-card pt-1.5 pr-[max(.5rem,env(safe-area-inset-right,0px))] pb-[calc(.375rem+env(safe-area-inset-bottom,0px))] pl-[max(.5rem,env(safe-area-inset-left,0px))] shadow-lg lg:hidden">
       <div className="mx-auto grid max-w-lg grid-cols-5 items-center">
         {left.map(renderItem)}
         <button ref={trigger} type="button" aria-label="Hatchx quick actions" aria-haspopup="dialog" aria-controls="mobile-quick-actions" aria-expanded={open}
