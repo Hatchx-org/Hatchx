@@ -23,31 +23,7 @@ declare
   current_time_stamp timestamptz;
 begin
   if auth.uid() is not null or p_code is null or p_code !~ '^[A-Z0-9]{8}$'
-    or p_osis_number is null or p_osis_number !~ '^[0-9]{9} or char_length(p_name) > 200 or p_grade is null or p_grade not between 9 and 12 then
-    return 'invalid';
-  end if;
-  normalized_name := btrim(regexp_replace(p_name, '[[:space:]]+', ' ', 'g'));
-  if char_length(normalized_name) not between 2 and 100 then return 'invalid'; end if;
-
-  select * into target from public.club_attendance_sessions where code = p_code for update;
-  current_time_stamp := clock_timestamp();
-  if target.id is null or not target.allow_guests or not target.active
-    or target.starts_at > current_time_stamp or target.expires_at <= current_time_stamp then
-    return 'unavailable';
-  end if;
-
-  -- Session quota permits bursts from school networks without relying on client IPs.
-  if (select count(*) from public.club_guest_attendance
-      where session_id = target.id and checked_in_at > current_time_stamp - interval '1 minute') >= 180 then
-    return 'busy';
-  end if;
-  insert into public.club_guest_attendance (session_id, guest_name, grade, checked_in_at, osis_number, so_number)
-    values (target.id, normalized_name, p_grade, current_time_stamp, p_osis_number, normalized_so)
-    on conflict do nothing;
-  -- Identical responses reveal nothing about who has already submitted.
-  return 'accepted';
-end;
-$$;
+    or p_osis_number is null or p_osis_number !~ '^[0-9]{9}$'
     or char_length(normalized_so) > 50 or normalized_so ~ '[[:cntrl:]]'
     or p_name is null or char_length(p_name) > 200 or p_grade is null or p_grade not between 9 and 12 then
     return 'invalid';
@@ -67,8 +43,8 @@ $$;
       where session_id = target.id and checked_in_at > current_time_stamp - interval '1 minute') >= 180 then
     return 'busy';
   end if;
-  insert into public.club_guest_attendance (session_id, guest_name, grade, checked_in_at)
-    values (target.id, normalized_name, p_grade, current_time_stamp)
+  insert into public.club_guest_attendance (session_id, guest_name, grade, checked_in_at, osis_number, so_number)
+    values (target.id, normalized_name, p_grade, current_time_stamp, p_osis_number, normalized_so)
     on conflict do nothing;
   -- Identical responses reveal nothing about who has already submitted.
   return 'accepted';
