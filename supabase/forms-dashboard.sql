@@ -69,7 +69,14 @@ revoke update on public.club_custom_table_rows from authenticated;
 grant update(data,updated_by) on public.club_custom_table_rows to authenticated;
 
 drop policy if exists "Board reads custom tables" on public.club_custom_tables;
-create policy "Board reads custom tables" on public.club_custom_tables for select to authenticated using(public.form_access(id) is not null);
+-- INSERT ... RETURNING also evaluates SELECT policy for the new row.
+-- Check ownership from the row itself because form_access reads a statement snapshot.
+create policy "Board reads custom tables" on public.club_custom_tables for select to authenticated using (
+  public.is_admin()
+  or (club_id is null and created_by = auth.uid())
+  or (club_id is not null and public.can_manage_club_forms(club_id))
+  or public.form_access(id) in ('editor', 'viewer')
+);
 drop policy if exists "Board creates custom tables" on public.club_custom_tables;
 create policy "Board creates custom tables" on public.club_custom_tables for insert to authenticated
   with check(created_by=auth.uid() and (
