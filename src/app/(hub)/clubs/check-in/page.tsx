@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import CheckInForm from "./check-in-form";
+import GuestForm from "./guest-form";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import Link from "next/link";
 import { createServerClient } from "@/lib/supabase/server";
 import { profileCompletionPath, studentProfileNeedsCompletion } from "@/lib/profile-completion";
@@ -11,11 +13,23 @@ export const metadata = { title: "Club check-in", description: "Quick attendance
 export const dynamic = "force-dynamic";
 
 export default async function ClubCheckInPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
-  const { code = "" } = await searchParams;
-  const normalized = code.trim().toUpperCase().slice(0, 8);
+  const { code } = await searchParams;
+  const candidate = typeof code === "string" ? code.trim().toUpperCase() : "";
+  const normalized = /^[A-Z0-9]{8}$/.test(candidate) ? candidate : "";
   const user = await getCurrentUser();
   const destination = `/clubs/check-in${normalized ? `?code=${normalized}` : ""}`;
-  if (!user) redirect(`/login?next=${encodeURIComponent(destination)}`);
+  if (!user) {
+    const guest = normalized && isSupabaseConfigured()
+      ? (await (await createServerClient()).rpc("get_guest_check_in", { p_code: normalized })).data?.[0]
+      : null;
+    if (!guest) redirect(`/login?next=${encodeURIComponent(destination)}`);
+    return <div className="mx-auto max-w-lg px-6 py-12"><section className="card-gradient rounded-card p-7">
+      <h1 className="text-3xl font-bold text-cream">Quick check-in</h1>
+      <p className="mt-2 text-cream">{guest.club_name} · {guest.session_label}</p>
+      <GuestForm key={normalized} code={normalized} />
+      <Link href={`/login?next=${encodeURIComponent(destination)}`} className="mt-5 inline-block font-semibold text-powder">Sign in to check in as a member</Link>
+    </section></div>;
+  }
   const db = await createServerClient();
   const { data: profile } = await db.from("profiles").select("role, osis_number, grade_level").eq("id", user.id).maybeSingle();
   if (studentProfileNeedsCompletion(profile)) redirect(profileCompletionPath(destination));
@@ -27,6 +41,7 @@ export default async function ClubCheckInPage({ searchParams }: { searchParams: 
   return <div className="mx-auto w-full max-w-lg px-6 py-12"><section className="card-gradient rounded-[18px] border border-white/10 p-7 sm:p-9">
     <p className="text-xs font-bold uppercase tracking-[0.18em] text-powder">Club attendance</p>
     <h1 className="mt-2 font-display text-4xl font-bold uppercase text-cream">Quick check-in</h1>
+    {code && !normalized ? <p role="alert" className="mt-3 text-cream">This link does not contain a valid attendance code. Ask the organizer for the current QR code or enter the code shown at the event.</p> : null}
     <p className="mt-3 text-sm leading-6 text-cream/60">Scan the organizer&apos;s QR code or enter the code shown at the activity. You must be an active member of that Club.</p>
     {checkInStatus?.club_name ? <div className="mt-6 rounded-control border border-line bg-content-bg/10 p-4"><p className="text-xs font-bold uppercase tracking-wider text-powder">{checkInStatus.club_name}</p><p className="mt-1 font-semibold text-cream">{checkInStatus.session_label}</p></div> : null}
     <CheckInForm initialCode={normalized} initialStatus={checkInStatus} />

@@ -15,7 +15,7 @@ function isPublicForm(value: unknown): value is PublicForm {
 }
 
 export async function submitPublicForm(formData: FormData) {
-  if(String(formData.get("website")??""))return {ok:true,message:"Response submitted."};
+  if(String(formData.get("website")??""))return {ok:false,message:"Response could not be submitted."};
   if(!isSupabaseConfigured())return {ok:false,message:"Forms are temporarily unavailable."};
   const token=String(formData.get("token")??""); if(!/^[A-Za-z0-9_-]{32}$/.test(token))return {ok:false,message:"This form link is invalid."};
   const db=await createServerClient();
@@ -27,8 +27,13 @@ export async function submitPublicForm(formData: FormData) {
   for(const column of result.data.columns){
     const raw=String(formData.get(column.key)??"").trim();
     if(raw.length>2000)return {ok:false,message:`${column.label} is too long.`};
-    if(column.type==="checkbox")data[column.key]=formData.get(column.key)==="on";
+    if(column.type==="checkbox"){
+      const checked=formData.get(column.key)==="on";
+      if(column.required&&!checked)return {ok:false,message:`${column.label} is required.`};
+      data[column.key]=checked;
+    }
     else if(column.type==="number"){
+      if(column.required&&!raw)return {ok:false,message:`${column.label} is required.`};
       if(!raw&&!column.required)data[column.key]="";
       else{const value=Number(raw);if(!Number.isFinite(value))return {ok:false,message:`${column.label} must be a valid number.`};data[column.key]=value;}
     }else{

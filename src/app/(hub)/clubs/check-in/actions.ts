@@ -3,8 +3,21 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentUser } from "@/lib/auth";
+import { parseGuestCheckIn } from "@/lib/guest-check-in";
 
 export type CheckInState = { ok: boolean; message: string; activity?: string | null; clubSlug?: string | null } | null;
+
+export async function guestCheckIn(_previous: CheckInState, formData: FormData): Promise<CheckInState> {
+  const input = parseGuestCheckIn(formData);
+  if (!input) {
+    return { ok: false, message: "Enter your name and grade to check in." };
+  }
+  const db = await createServerClient();
+  const { data, error } = await db.rpc("submit_guest_check_in", input);
+  if (!error && data === "accepted") return { ok: true, message: "Guest check-in received. Your attendance is unverified." };
+  if (data === "busy") return { ok: false, message: "This session is receiving many check-ins. Wait a minute and try again." };
+  return { ok: false, message: "Guest check-in is unavailable. Ask your organizer to confirm the session is open." };
+}
 
 export async function checkIn(_previous: CheckInState, formData: FormData): Promise<CheckInState> {
   const user = await getCurrentUser();

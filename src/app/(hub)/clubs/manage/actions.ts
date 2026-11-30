@@ -166,6 +166,7 @@ export async function createAttendanceSession(formData: FormData) {
       code_type: codeType,
       starts_at: startsAt,
       expires_at: expiresAt,
+      ...(formData.get("allow_guests") === "on" ? { allow_guests: true } : {}),
       created_by: context.user.id,
     });
     if (!error) {
@@ -176,6 +177,21 @@ export async function createAttendanceSession(formData: FormData) {
     if (error.code !== "23505") return failed;
   }
   return { ok: false, message: "A unique code could not be generated. Please try again." };
+}
+
+export async function setGuestCheckIn(formData: FormData) {
+  const clubId = String(formData.get("club_id") ?? "");
+  const sessionId = String(formData.get("session_id") ?? "");
+  const context = await managerContext(clubId);
+  if (!context || !sessionId) return denied;
+  const enabled = formData.get("enabled") === "yes";
+  const { data, error } = await context.supabase.from("club_attendance_sessions")
+    .update({ allow_guests: enabled })
+    .eq("id", sessionId).eq("club_id", clubId).eq("active", true)
+    .select("id").maybeSingle();
+  if (error || !data) return failed;
+  revalidatePath(`/clubs/manage/${clubId}`);
+  return { ok: true, message: enabled ? "Guest check-in enabled." : "Guest check-in disabled." };
 }
 
 export async function closeAttendanceSession(formData: FormData) {

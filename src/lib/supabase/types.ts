@@ -81,6 +81,7 @@ export type Database = {
       club_chat_restrictions: TableDefinition<ClubChatRestrictionRow>;
       club_chat_moderation_log: TableDefinition<ClubChatModerationLogRow>;
       club_attendance_sessions: TableDefinition<ClubAttendanceSessionRow>;
+      club_guest_attendance: TableDefinition<{ id: string; session_id: string; guest_name: string; grade: number; checked_in_at: string }>;
       club_attendance_records: TableDefinition<ClubAttendanceRecordRow>;
       club_share_links: TableDefinition<ClubShareLinkRow>;
       club_invite_codes: TableDefinition<ClubInviteCodeRow>;
@@ -134,6 +135,8 @@ export type Database = {
       };
     };
     Functions: {
+      get_guest_check_in: { Args: { p_code: string }; Returns: { club_name: string; session_label: string }[] };
+      submit_guest_check_in: { Args: { p_code: string; p_name: string; p_grade: number }; Returns: string };
       get_home_dashboard: {
         Args: Record<string, never>;
         Returns: {
@@ -529,6 +532,7 @@ export type ClubChatMessage = ClubMessageRow & {
 };
 
 export type ClubAttendanceSessionRow = {
+  allow_guests?: boolean;
   id: string;
   club_id: string;
   label: string;

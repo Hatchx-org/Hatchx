@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import ActionFeedbackForm from "@/components/action-feedback-form";
 import type { ClubAttendanceRecordDetail, ClubAttendanceSessionRow } from "@/lib/supabase/types";
 import { createServerClient } from "@/lib/supabase/server";
-import { closeAttendanceSession, createAttendanceSession } from "../actions";
+import { closeAttendanceSession, createAttendanceSession, setGuestCheckIn } from "../actions";
 import { attendanceDurationLabel, temporaryAttendanceDurations } from "@/lib/attendance-session";
 import AttendanceStartInput from "./attendance-start-input";
 
@@ -50,6 +50,9 @@ export default async function AttendancePanel({ clubId }: { clubId: string }) {
       <AttendanceStartInput />
       <label className="text-sm text-cream">Code type<select name="code_type" className={`${input} mt-1`}><option value="temporary">Temporary</option><option value="permanent">Permanent until closed</option></select></label>
       <label className="text-sm text-cream">Temporary duration<select name="duration_minutes" defaultValue="15" className={`${input} mt-1`}>{temporaryAttendanceDurations.map((minutes) => <option key={minutes} value={minutes}>{attendanceDurationLabel(minutes)}</option>)}</select><span className="mt-1 block text-xs text-cream/55">Short windows are useful when the code is displayed only at the start of a meeting.</span></label>
+      <label className="flex items-center gap-2 text-sm text-cream sm:col-span-2">
+        <input type="checkbox" name="allow_guests" /> Allow unverified guest check-ins
+      </label>
       <button className="h-10 rounded-full bg-cream px-5 font-bold text-black sm:col-span-2">Generate check-in code</button>
     </ActionFeedbackForm>
     {rows.length ? <div className="mt-5 grid gap-4 lg:grid-cols-2">{rows.map((session) => {
@@ -67,6 +70,13 @@ export default async function AttendancePanel({ clubId }: { clubId: string }) {
             <p className="mt-3 font-mono text-3xl font-bold tracking-[0.16em] text-cream">{session.code}</p>
             <p className="mt-2 text-xs text-cream/55">{scheduled ? `Opens ${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(startsAt))}` : "Open now"} · {session.expires_at ? `Expires ${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.expires_at))}` : "No automatic expiration"}</p>
             <p className="mt-1 text-xs font-semibold text-powder">{attendanceCounts.get(session.id) ?? 0} checked in</p>
+            {typeof session.allow_guests === "boolean" ? <GuestAttendance sessionId={session.id} /> : null}
+            {canClose && typeof session.allow_guests === "boolean" ? <ActionFeedbackForm action={setGuestCheckIn} className="mt-3">
+              <input type="hidden" name="club_id" value={clubId} />
+              <input type="hidden" name="session_id" value={session.id} />
+              <input type="hidden" name="enabled" value={session.allow_guests ? "no" : "yes"} />
+              <button className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-cream">{session.allow_guests ? "Disable guest check-in" : "Enable guest check-in"}</button>
+            </ActionFeedbackForm> : null}
             {canClose ? <ActionFeedbackForm action={closeAttendanceSession} className="mt-4"><input type="hidden" name="club_id" value={clubId} /><input type="hidden" name="session_id" value={session.id} /><button className="rounded-full border border-[#f78660] px-4 py-2 text-xs font-semibold text-[#f78660]">Close check-in</button></ActionFeedbackForm> : null}
           </div>
         </div>
@@ -83,4 +93,17 @@ export default async function AttendancePanel({ clubId }: { clubId: string }) {
       </article>;
     })}</div> : <p className="mt-4 rounded-card border border-dashed border-line p-6 text-center text-sm text-muted">No check-in codes yet.</p>}
   </section>;
+}
+
+async function GuestAttendance({ sessionId }: { sessionId: string }) {
+  const db = await createServerClient();
+  const { data, error, count } = await db.from("club_guest_attendance")
+    .select("id,guest_name,grade", { count: "exact" })
+    .eq("session_id", sessionId).order("checked_in_at", { ascending: false }).limit(100);
+  if (error) return <p className="mt-2 text-xs text-cream">Guest records could not be loaded.</p>;
+  return <details className="mt-2 text-sm text-cream">
+    <summary>{count ?? 0} unverified guest check-ins</summary>
+    {(count ?? 0) > 100 && <p>Showing the latest 100.</p>}
+    <ul>{data?.map((guest) => <li key={guest.id}>{guest.guest_name} · Grade {guest.grade}</li>)}</ul>
+  </details>;
 }
