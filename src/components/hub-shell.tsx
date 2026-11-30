@@ -51,13 +51,13 @@ export default async function HubShell({ children }: { children: ReactNode }) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar user={user} unreadNotifications={unreadNotifications} />
-          <main id="main-content" className="hub-unified-backdrop min-h-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
+          <main id="main-content" className="hub-unified-backdrop min-h-0 flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
             {children}
             <SiteFooter />
           </main>
         </div>
       </div>
-      <MobileBottomNav user={user} permissions={teacherPermissions} />
+      <MobileBottomNav user={user} />
     </div>
   );
 }

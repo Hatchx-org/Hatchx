@@ -3,73 +3,82 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarIcon, ClubsIcon, HomeIcon, OpportunitiesIcon } from "./icons";
-import { adminNavItems, isNavItemActive, mainNavItems } from "./sidebar";
+import { CalendarIcon, ClubsIcon, HomeIcon, LogoMark, NotificationIcon, OpportunitiesIcon, UserIcon } from "./icons";
 import type { SessionUser } from "@/lib/supabase/types";
-import type { TeacherPermission } from "@/lib/permissions";
 
-const primaryItems = [
-  { href: "/", label: "Home", icon: HomeIcon },
-  { href: "/clubs", label: "Clubs", icon: ClubsIcon },
-  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
-  { href: "/opportunities", label: "Explore", icon: OpportunitiesIcon },
-];
+const checkIn = "/clubs/check-in";
 
-export default function MobileBottomNav({ user, permissions = [] }: { user: SessionUser | null; permissions?: TeacherPermission[] }) {
-  const [open, setOpen] = useState(false);
+export default function MobileBottomNav({ user }: { user: SessionUser | null }) {
   const pathname = usePathname();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const role = user?.role ?? "student";
-
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const swipeStart = useRef<number | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { dialog.current?.close(); }, [pathname]);
   useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [open]);
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeAtDesktop = () => { if (desktop.matches) dialog.current?.close(); };
+    desktop.addEventListener("change", closeAtDesktop);
+    return () => desktop.removeEventListener("change", closeAtDesktop);
+  }, []);
+  const left = [{ href: "/", label: "Home", icon: HomeIcon }, { href: "/clubs", label: "Clubs", icon: ClubsIcon }];
+  const right = [{ href: "/calendar", label: "Calendar", icon: CalendarIcon }, { href: "/profile", label: "Profile", icon: UserIcon }];
+  const actions = [
+    { href: checkIn, label: "Quick Check-in", icon: CalendarIcon },
+    ...(user ? [
+      { href: "/forms", label: "Forms", icon: OpportunitiesIcon },
+      { href: "/clubs/manage", label: "My Clubs", icon: ClubsIcon },
+      { href: "/notifications", label: "Notifications", icon: NotificationIcon },
+    ] : []),
+    right[1],
+  ];
 
-  const close = () => setOpen(false);
+  const close = () => dialog.current?.close();
+  const closeMenu = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const renderItem = ({ href, label, icon: Icon }: typeof left[number]) => {
+    const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+    return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold ${active ? "bg-navy text-cream" : "text-muted"}`}>
+      <Icon className="size-5" /><span>{label}</span>
+    </Link>;
+  };
 
   return <>
-    <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[90] border-t border-line bg-card/95 px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-12px_35px_rgba(0,0,0,.18)] backdrop-blur-xl lg:hidden">
-      <div className="mx-auto grid max-w-lg grid-cols-5">
-        {primaryItems.map((item) => {
-          const Icon = item.icon;
-          const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-          return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${active ? "bg-navy text-cream" : "text-muted"}`}>
-            <Icon className="h-5 w-5" />
-            <span>{item.label}</span>
-          </Link>;
-        })}
-        <button type="button" aria-label="Open all navigation" aria-expanded={open} onClick={() => setOpen(true)} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${open ? "bg-navy text-cream" : "text-muted"}`}>
-          <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-          <span>More</span>
+    <nav aria-label="Mobile primary navigation" className="fixed inset-x-0 bottom-0 z-[90] border-t border-line bg-card/95 px-2 pb-[calc(.375rem+env(safe-area-inset-bottom))] pt-1.5 shadow-lg backdrop-blur-xl lg:hidden">
+      <div className="mx-auto grid max-w-lg grid-cols-5 items-center">
+        {left.map(renderItem)}
+        <button ref={trigger} type="button" aria-label="Hatchx quick actions" aria-haspopup="dialog" aria-controls="mobile-quick-actions" aria-expanded={open}
+          onClick={() => { dialog.current?.showModal(); setOpen(true); }}
+          className="mx-auto -mt-5 grid size-14 place-items-center rounded-full border-2 border-card bg-navy shadow-lg ring-1 ring-powder/50 focus-visible:outline-2 focus-visible:outline-powder">
+          <LogoMark variant="dark" className="size-9" />
         </button>
+        {right.map(renderItem)}
       </div>
     </nav>
-
-    {open ? <div className="fixed inset-0 z-[100] lg:hidden" role="dialog" aria-modal="true" aria-label="All navigation">
-      <button type="button" tabIndex={-1} aria-label="Close all navigation" onClick={close} className="absolute inset-0 h-full w-full bg-black/60 backdrop-blur-sm" />
-      <section className="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-hidden rounded-t-[28px] border-t border-line bg-card pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
-        <header className="flex items-center justify-between border-b border-line px-5 py-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-powder">Hatchx</p><h2 className="font-display text-xl font-bold text-ink">All navigation</h2></div><button ref={closeRef} type="button" aria-label="Close menu" onClick={close} className="flex h-10 w-10 items-center justify-center rounded-full bg-content-bg text-ink"><svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button></header>
-        <nav className="max-h-[calc(82dvh-76px)] overflow-y-auto px-4 py-4" aria-label="Mobile full navigation">
-          {[...mainNavItems, ...adminNavItems].map((item) => {
-            if (item.adminOnly && !["staff", "admin"].includes(role) && (role !== "teacher" || permissions.length === 0)) return null;
-            const Icon = item.icon;
-            const active = isNavItemActive(pathname, item);
-            const subItems = item.sub?.filter((subItem) => (!subItem.roles || subItem.roles.includes(role)) && (!subItem.permission || ["staff", "admin"].includes(role) || permissions.includes(subItem.permission)));
-            const destination = role === "teacher" && item.adminOnly ? subItems?.[0]?.href ?? item.href : item.href;
-            return <div key={item.href} className="mb-2 rounded-card border border-line bg-content-bg/60 p-2"><Link href={destination} onClick={close} className={`flex items-center gap-3 rounded-control px-3 py-3 text-sm font-bold ${active ? "bg-navy text-cream" : "text-ink"}`}><Icon className="h-5 w-5" />{item.label}</Link>{subItems?.length ? <div className="grid grid-cols-2 gap-1 px-2 pb-2 pt-1">{subItems.map((subItem) => <Link key={subItem.href} href={subItem.href} onClick={close} className="rounded-lg px-2 py-2 text-xs font-medium text-muted hover:bg-card hover:text-ink">{subItem.label}</Link>)}</div> : null}</div>;
-          })}
-          <Link href="/profile" onClick={close} className="mt-3 flex items-center gap-3 rounded-card bg-navy px-4 py-3 text-sm font-bold text-cream"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream text-navy">{user?.name?.[0]?.toUpperCase() ?? "H"}</span>{user?.name ?? "Sign in"}</Link>
+    <dialog ref={dialog} id="mobile-quick-actions" aria-labelledby="mobile-quick-actions-title" onClose={closeMenu}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 backdrop:bg-black/25 backdrop:backdrop-blur-[2px] lg:hidden">
+      <section className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-line bg-card/85 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-xl motion-safe:animate-[quick-sheet-in_.2s_ease-out]">
+        <header className="touch-none pt-2" onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientY ?? null; }}
+          onTouchEnd={(event) => {
+            const end = event.changedTouches[0]?.clientY;
+            if (swipeStart.current !== null && end !== undefined && end - swipeStart.current > 45) close();
+            swipeStart.current = null;
+          }}>
+          <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-muted/40" />
+          <div className="flex items-center justify-between py-3">
+            <h2 id="mobile-quick-actions-title" className="text-lg font-bold text-ink">Quick actions</h2>
+            <button type="button" onClick={close} aria-label="Close quick actions" className="grid size-11 place-items-center rounded-full bg-content-bg text-xl text-ink">×</button>
+          </div>
+        </header>
+        <nav aria-label="Quick actions" className="grid gap-2">
+          {actions.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={close} className="flex min-h-11 items-center gap-3 rounded-xl border border-line bg-content-bg/60 px-4 text-sm font-semibold text-ink hover:bg-card">
+            <Icon className="size-5" />{label}
+          </Link>)}
         </nav>
       </section>
-    </div> : null}
+    </dialog>
   </>;
 }

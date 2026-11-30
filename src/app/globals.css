@@ -394,6 +394,15 @@ body {
 .theme-toggle { color: var(--ink); }
 
 /* A restrained parallax drift gives long pages depth without moving content. */
+body:has(#mobile-quick-actions[open]) #main-content {
+  overflow: hidden;
+}
+
+@keyframes quick-sheet-in {
+  from { transform: translateY(1.25rem); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 @keyframes hub-backdrop-parallax {
   from { background-position: center 0; }
   to { background-position: center -140px; }
