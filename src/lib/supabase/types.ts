@@ -135,8 +135,11 @@ export type Database = {
       };
     };
     Functions: {
+      form_access: { Args: { p_table_id: string }; Returns: string | null };
+      form_collaborator_list: { Args: { p_table_id: string }; Returns: { email: string; role: string }[] };
+      set_form_collaborator: { Args: { p_table_id: string; p_email: string; p_role: string }; Returns: boolean };
       get_guest_check_in: { Args: { p_code: string }; Returns: { club_name: string; session_label: string }[] };
-      submit_guest_check_in: { Args: { p_code: string; p_name: string; p_grade: number }; Returns: string };
+      submit_guest_check_in: { Args: { p_code: string; p_name: string; p_grade: number; p_osis_number: string; p_so_number: string | null }; Returns: string };
       get_home_dashboard: {
         Args: Record<string, never>;
         Returns: {
@@ -584,7 +587,7 @@ export type ClubAttendanceRecordDetail = {
   id: string;
   session_id: string;
   session_label: string;
-  profile_id: string;
+  profile_id: string | null;
   member_name: string;
   osis_number: string | null;
   so_number: string | null;
@@ -767,7 +770,7 @@ export type ClubBudgetRow = { id: string; club_id: string; school_year: string; 
 export type ClubReimbursementRow = { id: string; club_id: string; school_year: string; amount_cents: number; purpose: string; receipt_reference: string; receipt_path: string | null; status: "pending" | "approved" | "rejected" | "paid"; submitted_by: string; reviewed_by: string | null; review_note: string | null; created_at: string };
 export type ClubReimbursementAttachmentRow = { id: string; reimbursement_id: string; storage_path: string; file_name: string; mime_type: "application/pdf" | "image/jpeg" | "image/png" | "image/webp"; file_size: number; uploaded_by: string; created_at: string };
 export type ClubCustomColumn = { key: string; label: string; type: "text" | "long_text" | "number" | "date" | "checkbox" | "email" | "url" | "select"; required: boolean; options?: string[] };
-export type ClubCustomTableRow = { id: string; club_id: string; name: string; description: string | null; columns: ClubCustomColumn[]; created_by: string; created_at: string; updated_at: string };
+export type ClubCustomTableRow = { id: string; club_id: string | null; name: string; description: string | null; columns: ClubCustomColumn[]; created_by: string; created_at: string; updated_at: string; archived?: boolean; response_limit?: number | null };
 export type ClubCustomTableDataRow = { id: string; table_id: string; data: Record<string, string | number | boolean>; created_by: string | null; created_at: string; updated_by: string | null; updated_at: string };
 export type FacilityPermitRow = { id: string; club_id: string | null; event_id: string | null; title: string; event_date: string; start_time: string | null; end_time: string | null; room: string | null; needs_security: boolean; needs_library: boolean; needs_av: boolean; room_status: string; security_status: string; library_status: string; av_status: string; overall_status: "pending" | "approved" | "rejected"; submitted_by: string; review_note: string | null; created_at: string };
 export type EventApprovalRow = { id: string; club_id: string | null; title: string; description: string; start_at: string; end_at: string | null; location: string | null; capacity: number | null; status: "pending" | "approved" | "rejected"; submitted_by: string; reviewed_by: string | null; review_note: string | null; created_at: string };

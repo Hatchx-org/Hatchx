@@ -70,7 +70,6 @@ export default async function AttendancePanel({ clubId }: { clubId: string }) {
             <p className="mt-3 font-mono text-3xl font-bold tracking-[0.16em] text-cream">{session.code}</p>
             <p className="mt-2 text-xs text-cream/55">{scheduled ? `Opens ${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(startsAt))}` : "Open now"} · {session.expires_at ? `Expires ${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.expires_at))}` : "No automatic expiration"}</p>
             <p className="mt-1 text-xs font-semibold text-powder">{attendanceCounts.get(session.id) ?? 0} checked in</p>
-            {typeof session.allow_guests === "boolean" ? <GuestAttendance sessionId={session.id} /> : null}
             {canClose && typeof session.allow_guests === "boolean" ? <ActionFeedbackForm action={setGuestCheckIn} className="mt-3">
               <input type="hidden" name="club_id" value={clubId} />
               <input type="hidden" name="session_id" value={session.id} />
@@ -88,22 +87,9 @@ export default async function AttendancePanel({ clubId }: { clubId: string }) {
               <td className="py-2 pr-4 font-medium text-cream">{record.member_name}</td>
               <td className="py-2 text-cream/65"><time dateTime={record.checked_in_at}>{new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(record.checked_in_at))}</time></td>
             </tr>)}</tbody>
-          </table></div> : <p className="mt-3 text-sm text-cream/55">No members have checked in yet.</p>}
+          </table></div> : <p className="mt-3 text-sm text-cream/55">No attendance records yet.</p>}
         </details>
       </article>;
     })}</div> : <p className="mt-4 rounded-card border border-dashed border-line p-6 text-center text-sm text-muted">No check-in codes yet.</p>}
   </section>;
-}
-
-async function GuestAttendance({ sessionId }: { sessionId: string }) {
-  const db = await createServerClient();
-  const { data, error, count } = await db.from("club_guest_attendance")
-    .select("id,guest_name,grade", { count: "exact" })
-    .eq("session_id", sessionId).order("checked_in_at", { ascending: false }).limit(100);
-  if (error) return <p className="mt-2 text-xs text-cream">Guest records could not be loaded.</p>;
-  return <details className="mt-2 text-sm text-cream">
-    <summary>{count ?? 0} unverified guest check-ins</summary>
-    {(count ?? 0) > 100 && <p>Showing the latest 100.</p>}
-    <ul>{data?.map((guest) => <li key={guest.id}>{guest.guest_name} · Grade {guest.grade}</li>)}</ul>
-  </details>;
 }

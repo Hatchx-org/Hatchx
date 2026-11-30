@@ -10,7 +10,7 @@ export type CheckInState = { ok: boolean; message: string; activity?: string | n
 export async function guestCheckIn(_previous: CheckInState, formData: FormData): Promise<CheckInState> {
   const input = parseGuestCheckIn(formData);
   if (!input) {
-    return { ok: false, message: "Enter your name and grade to check in." };
+    return { ok: false, message: "Enter your name, grade, and 9-digit OSIS number. SO number is optional." };
   }
   const db = await createServerClient();
   const { data, error } = await db.rpc("submit_guest_check_in", input);

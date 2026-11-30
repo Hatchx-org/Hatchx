@@ -25,8 +25,7 @@ async function context(clubId: string) {
   const user = await getCurrentUser();
   if (!user || !clubId) return null;
   const db = await createServerClient();
-  const access = await db.rpc("can_manage_club_forms", { p_club_id: clubId });
-  return access.data ? { user, db } : null;
+  return { user, db };
 }
 
 export async function createCustomFormLink(form: FormData) {
@@ -94,22 +93,22 @@ export async function createCustomTable(form: FormData) {
   const clubId = String(form.get("club_id") ?? ""); const current = await context(clubId); if (!current) return denied;
   const name = String(form.get("name") ?? "").trim(); const description = String(form.get("description") ?? "").trim(); const columns = tableColumns(form);
   if (name.length < 2 || name.length > 80 || description.length > 500 || !columns) return { ok: false, message: "Check the table name and column settings. Select fields need unique options." };
-  const row = await current.db.from("club_custom_tables").insert({ club_id: clubId, name, description: description || null, columns, created_by: current.user.id }).select("id").maybeSingle();
+  const row = await current.db.from("club_custom_tables").insert({ club_id: clubId === "independent" ? null : clubId, name, description: description || null, columns, created_by: current.user.id }).select("id").maybeSingle();
   if (row.error || !row.data) return { ok: false, message: customTableError(row.error, "create") };
-  revalidatePath(`/clubs/manage/${clubId}/tables`); return { ok: true, message: "Custom table created." };
+  revalidatePath("/forms"); revalidatePath(`/clubs/manage/${clubId}/tables`); return { ok: true, message: "Custom table created." };
 }
 
 export async function updateCustomTable(form: FormData) {
   const clubId=String(form.get("club_id")??""); const tableId=String(form.get("table_id")??""); const current=await context(clubId); if(!current)return denied;
   const name=String(form.get("name")??"").trim(); const description=String(form.get("description")??"").trim(); const columns=tableColumns(form);
   if(!tableId||name.length<2||name.length>80||description.length>500||!columns)return {ok:false,message:"Check the table and column settings."};
-  const result=await current.db.from("club_custom_tables").update({name,description:description||null,columns}).eq("id",tableId).eq("club_id",clubId).select("id").maybeSingle();
+  const result=await current.db.from("club_custom_tables").update({name,description:description||null,columns}).eq("id",tableId).filter("club_id", clubId === "independent" ? "is" : "eq", clubId === "independent" ? "null" : clubId).select("id").maybeSingle();
   if(result.error||!result.data)return {ok:false,message:customTableError(result.error,"update")};
-  revalidatePath(`/clubs/manage/${clubId}/tables`); revalidatePath(`/clubs/manage/${clubId}/tables/${tableId}`); return {ok:true,message:"Table settings updated."};
+  revalidatePath("/forms"); revalidatePath(`/clubs/manage/${clubId}/tables`); revalidatePath(`/clubs/manage/${clubId}/tables/${tableId}`); return {ok:true,message:"Table settings updated."};
 }
 
 async function tableFor(current: NonNullable<Awaited<ReturnType<typeof context>>>, clubId:string, tableId:string) {
-  return current.db.from("club_custom_tables").select("id,columns,name,description").eq("id",tableId).eq("club_id",clubId).maybeSingle();
+  return current.db.from("club_custom_tables").select("id,columns,name,description").eq("id",tableId).filter("club_id", clubId === "independent" ? "is" : "eq", clubId === "independent" ? "null" : clubId).maybeSingle();
 }
 
 export async function addCustomTableRow(form: FormData) {
@@ -144,8 +143,8 @@ export async function duplicateCustomTable(form: FormData) {
   const clubId=String(form.get("club_id")??""); const tableId=String(form.get("table_id")??""); const current=await context(clubId); if(!current)return denied;
   const table=await tableFor(current,clubId,tableId); if(!table.data)return {ok:false,message:"Table was not found."};
   const name=String(form.get("name")??`${table.data.name} copy`).trim(); if(name.length<2||name.length>80)return {ok:false,message:"Enter a copy name between 2 and 80 characters."};
-  const copy=await current.db.from("club_custom_tables").insert({club_id:clubId,name,description:table.data.description,columns:table.data.columns,created_by:current.user.id}).select("id").maybeSingle();
-  if(copy.error||!copy.data)return {ok:false,message:copy.error?.code==="23505"?"A table with that name already exists.":"Table could not be duplicated."}; revalidatePath(`/clubs/manage/${clubId}/tables`); return {ok:true,message:"Table structure duplicated."};
+  const copy=await current.db.from("club_custom_tables").insert({club_id:clubId === "independent" ? null : clubId,name,description:table.data.description,columns:table.data.columns,created_by:current.user.id}).select("id").maybeSingle();
+  if(copy.error||!copy.data)return {ok:false,message:copy.error?.code==="23505"?"A table with that name already exists.":"Table could not be duplicated."}; revalidatePath("/forms"); revalidatePath(`/clubs/manage/${clubId}/tables`); return {ok:true,message:"Table structure duplicated."};
 }
 
 export async function deleteCustomTableRow(form: FormData) {
@@ -156,5 +155,39 @@ export async function deleteCustomTableRow(form: FormData) {
 
 export async function deleteCustomTable(form: FormData) {
   const clubId=String(form.get("club_id")??""); const current=await context(clubId); if(!current)return denied;
-  if(form.get("confirm")!=="delete")return {ok:false,message:"Confirm permanent deletion first."}; const result=await current.db.from("club_custom_tables").delete().eq("id",String(form.get("table_id")??"")).eq("club_id",clubId); if(result.error)return {ok:false,message:"Table could not be deleted."}; revalidatePath(`/clubs/manage/${clubId}/tables`); return {ok:true,message:"Table and all of its rows were deleted."};
+  if(form.get("confirm")!=="delete")return {ok:false,message:"Confirm permanent deletion first."}; const result=await current.db.from("club_custom_tables").delete().eq("id",String(form.get("table_id")??"")).filter("club_id", clubId === "independent" ? "is" : "eq", clubId === "independent" ? "null" : clubId).select("id").maybeSingle(); if(result.error||!result.data)return {ok:false,message:"Table could not be deleted."}; revalidatePath("/forms"); revalidatePath(`/clubs/manage/${clubId}/tables`); return {ok:true,message:"Table and all of its rows were deleted."};
+}
+
+export async function saveFormCollection(form: FormData) {
+  const clubId = String(form.get("club_id") ?? "");
+  const tableId = String(form.get("table_id") ?? "");
+  const current = await context(clubId);
+  if (!current) return denied;
+  const raw = String(form.get("response_limit") ?? "").trim();
+  const limit = raw ? Number(raw) : null;
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100000)) {
+    return { ok: false, message: "Choose a response limit between 1 and 100,000." };
+  }
+  const result = await current.db.from("club_custom_tables")
+    .update({ archived: form.get("archived") === "on", response_limit: limit })
+    .eq("id", tableId).select("id").maybeSingle();
+  if (result.error || !result.data) return denied;
+  revalidatePath("/forms");
+  revalidatePath(`/clubs/manage/${clubId}/tables/${tableId}`);
+  return { ok: true, message: "Collection settings saved." };
+}
+
+export async function changeFormCollaborator(form: FormData) {
+  const clubId = String(form.get("club_id") ?? "");
+  const tableId = String(form.get("table_id") ?? "");
+  const current = await context(clubId);
+  if (!current) return denied;
+  const { data, error } = await current.db.rpc("set_form_collaborator", {
+    p_table_id: tableId,
+    p_email: String(form.get("email") ?? "").trim(),
+    p_role: String(form.get("role") ?? ""),
+  });
+  if (error || !data) return { ok: false, message: "Access could not be changed. Use a registered, verified school email." };
+  revalidatePath(`/clubs/manage/${clubId}/tables/${tableId}`);
+  return { ok: true, message: "Collaborator access updated." };
 }

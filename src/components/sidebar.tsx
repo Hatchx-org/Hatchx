@@ -44,6 +44,7 @@ export const mainNavItems: NavItem[] = [
       { href: "/clubs", label: "All Clubs" },
       { href: "/clubs/quiz", label: "Club 101 Quiz" },
       { href: "/clubs/manage", label: "Manage My Clubs" },
+      { href: "/forms", label: "Forms Dashboard" },
       { href: "/clubs/apply", label: "Apply for a New Club" },
       { href: "/sports", label: "Sports" },
     ],
